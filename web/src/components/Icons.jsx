@@ -47,11 +47,62 @@ function loadBadges() {
   return badgeRequest;
 }
 
+/**
+ * Badges sit on a dark chip. A dark logo on a transparent background (the usual black
+ * PlayStation logo) would vanish there, so it's shown white; white or coloured images,
+ * and images with their own background, are left as they are. Worked out once per image.
+ */
+const tones = new Map();
+function badgeTone(src) {
+  if (!tones.has(src)) {
+    tones.set(src, new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = Math.min(img.naturalWidth || 1, 256);
+          const h = Math.max(1, Math.round(w * (img.naturalHeight || 1) / (img.naturalWidth || 1)));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0, w, h);
+          const d = g.getImageData(0, 0, w, h).data;
+          let ink = 0, light = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 40) continue;
+            ink++;
+            light += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+          }
+          const covered = ink / (d.length / 4);
+          resolve(ink > 0 && covered < 0.85 && light / ink < 0.45 ? 'dark' : 'ok');
+        } catch {
+          resolve('ok');
+        }
+      };
+      img.onerror = () => resolve('ok');
+      img.src = src;
+    }));
+  }
+  return tones.get(src);
+}
+
 /** Platform badge: your own image from /data/badges when present, else a text badge. */
 export function PlatformBadge({ platform, large }) {
   const [images, setImages] = useState(null);
+  const [tone, setTone] = useState('ok');
   useEffect(() => { let on = true; loadBadges().then((b) => on && setImages(b)); return () => { on = false; }; }, []);
   const src = images?.[platform];
-  if (src) return <img className={`badge-img${large ? ' badge-img-lg' : ''}`} src={src} alt={platform} />;
+  useEffect(() => {
+    let on = true;
+    if (src) badgeTone(src).then((t) => on && setTone(t));
+    return () => { on = false; };
+  }, [src]);
+  if (src) {
+    return (
+      <span className={`badge-img${large ? ' badge-img-lg' : ''}${tone === 'dark' ? ' badge-img-light' : ''}`}>
+        <img src={src} alt={platform} />
+      </span>
+    );
+  }
   return <span className={`badge badge-${(platform || '').toLowerCase()}${large ? ' badge-lg' : ''}`}>{platform}</span>;
 }

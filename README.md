@@ -135,7 +135,7 @@ Base URL: `http://<nas-ip>:8686/api/v1`. All responses are JSON unless noted.
 
 ## Platform badges
 
-Games show a **PS5** or **PS4** text badge. To show images instead, put `ps5.png` and `ps4.png` (or `.svg` / `.webp`) in `/data/badges`: on a Synology with the compose file above, that's the `docker/gamevault/badges` folder. Reload the page to see them. Images look best white, about 64 px high (they're shown at 14–20 px). GameVault doesn't include any logos.
+Games show a **PS5** or **PS4** text badge. To show images instead, put `ps5.png` and `ps4.png` (or `.svg` / `.webp`) in `/data/badges`: on a Synology with the compose file above, that's the `docker/gamevault/badges` folder. Reload the page to see them. They're shown 14–20 px high on a dark background, so about 64 px high is plenty. A dark logo on a transparent background (like the usual black PlayStation logo) is shown in white; white or coloured images are shown as they are. GameVault doesn't include any logos.
 
 ## Configuration
 

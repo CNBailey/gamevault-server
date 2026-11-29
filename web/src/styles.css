@@ -117,8 +117,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .badge { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
 .badge-ps5 { background: #F2F4F7; color: #0D1015; }
 .badge-ps4 { background: #1F4FD1; color: #fff; }
-.badge-img { display: block; box-sizing: content-box; height: 14px; width: auto; padding: 6px 9px; border-radius: 6px; background: rgba(10, 12, 16, 0.78); }
-.badge-img-lg { height: 20px; padding: 7px 11px; }
+.badge-img { display: inline-block; padding: 6px 9px; border-radius: 6px; background: rgba(10, 12, 16, 0.78); line-height: 0; }
+.badge-img img { display: block; height: 14px; width: auto; }
+.badge-img-lg { padding: 7px 11px; }
+.badge-img-lg img { height: 20px; }
+/* a dark logo on a transparent background, shown white on the dark chip */
+.badge-img-light img { filter: brightness(0) invert(1); }
 .badge-lg { padding: 4px 10px; font-size: 12px; }
 .tag { padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); font-size: 12px; font-weight: 500; }
 .tag-warn { background: #4A3612; color: #F5D58A; }
