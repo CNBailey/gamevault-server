@@ -11,7 +11,7 @@ function Progress({ value }) {
   );
 }
 
-const ACTION = { rename: 'Rename', convert: 'Convert to .exfat', publish: 'Rename (already .exfat)' };
+const ACTION = { rename: 'Rename', convert: 'Convert to .exfat', publish: 'Rename (already .exfat)', extract: 'Unpack .iso' };
 
 export default function Conversions({ onChange }) {
   const [s, setS] = useState(null);

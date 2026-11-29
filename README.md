@@ -78,7 +78,7 @@ Switch it on in **Settings → Conversion service**. A **Conversions** tab then 
 
 | Drop into | What happens |
 |---|---|
-| `Games/_incoming/PS5` | A game folder (`eboot.bin` + `sce_sys/param.json`), `.ffpkg`, `.ffpfs`, `.ffpfsc`, homebrew `.pkg`, or a `.zip`/`.7z`/`.rar` holding one game is converted to a standard `.exfat` with [PS5 Dump Forge](https://github.com/quer3q/ps5-dump-forge), checked, named `PPSA01417-Title (v01.015.001).exfat` and moved into `Games/PS5`. The original goes to `Games/_incoming/_done`. An `.exfat` is just named and moved in. |
+| `Games/_incoming/PS5` | A game folder (`eboot.bin` + `sce_sys/param.json`), `.ffpkg`, `.ffpfs`, `.ffpfsc`, homebrew `.pkg`, or a `.zip`/`.7z`/`.rar` holding one game is converted to a standard `.exfat` with [PS5 Dump Forge](https://github.com/quer3q/ps5-dump-forge), checked, named `PPSA01417-Title (v01.015.001).exfat` and moved into `Games/PS5`. The original goes to `Games/_incoming/_done`. An `.exfat` is just named and moved in. An `.iso` (ISO 9660 or UDF) is unpacked with 7-Zip first, then whatever it holds (a game folder, one of the formats above, or an `.exfat`) is handled the same way; it needs free space for about twice the `.iso`'s size while it works. |
 | `Games/_incoming/PS4` | A `.pkg` is renamed from its own header, `CUSA00021-Title (v01.00).pkg` (updates get ` patch`, add-ons ` dlc`), and moved into `Games/PS4`. No conversion. |
 
 - A file is picked up once it has stopped changing for 60 seconds (adjustable), so copies still in progress are never touched. Names ending in `.part`, `.tmp`, `.crdownload` and similar are ignored.

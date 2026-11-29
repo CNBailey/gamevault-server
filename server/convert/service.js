@@ -15,14 +15,74 @@ import { libraryName, ps4Suffix, uniqueName } from './names.js';
  * Conversion service.
  *  - PS4: a .pkg dropped in <incoming>/PS4 is renamed from its own header and moved into the PS4 library.
  *  - PS5: a game dropped in <incoming>/PS5 (folder dump, .ffpkg, .ffpfs, .ffpfsc, homebrew .pkg,
- *    .zip/.7z/.rar holding one game, or an .exfat) is converted to a standard .exfat with PS5 Dump
- *    Forge (skipped when it already is one), checked, renamed and moved into the PS5 library.
+ *    .zip/.7z/.rar holding one game, an .exfat, or an .iso holding any of these) is converted to a
+ *    standard .exfat with PS5 Dump Forge (skipped when it already is one), checked, renamed and
+ *    moved into the PS5 library. An .iso is unpacked with 7-Zip first (Forge can't read disc images).
  *    The original goes to <incoming>/_done.
  * A file is only picked up once it has stopped changing for the "settle" time, so half-copied
  * uploads are never touched. PS4 and PS5 each run one job at a time, independently.
  */
 
-const PS5_EXT = new Set(['.exfat', '.ffpkg', '.ffpfs', '.ffpfsc', '.pkg', '.zip', '.7z', '.rar']);
+const PS5_EXT = new Set(['.exfat', '.ffpkg', '.ffpfs', '.ffpfsc', '.pkg', '.zip', '.7z', '.rar', '.iso']);
+// What an .iso may hold: a game folder (sce_sys/param.json), or one of these.
+const GAME_FILES = new Set(['.exfat', '.ffpkg', '.ffpfs', '.ffpfsc', '.pkg', '.zip', '.7z', '.rar']);
+
+/** 7-Zip: 7zz (upstream) or 7z (Debian's 7zip package), or GV_7Z. */
+function sevenZip() {
+  if (process.env.GV_7Z) return process.env.GV_7Z;
+  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+    for (const name of ['7zz', '7z']) {
+      if (dir && fs.existsSync(path.join(dir, name))) return path.join(dir, name);
+    }
+  }
+  return null;
+}
+
+/** Unpacks an .iso (ISO 9660 or UDF) into dir, reporting progress from 0 to 1. */
+function unpackIso(iso, dir, { onProgress, track }) {
+  const bin = sevenZip();
+  if (!bin) fail('7-Zip isn’t installed in the container, so .iso files can’t be opened.');
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, ['x', '-y', '-bsp1', '-bso0', '-bse1', `-o${dir}`, iso], { stdio: ['ignore', 'pipe', 'pipe'] });
+    track?.(child);
+    let errText = '';
+    const read = (chunk) => {
+      const text = chunk.toString();
+      errText = (errText + text).slice(-2000);
+      const m = text.match(/(\d{1,3})%/g);
+      if (m) onProgress?.(Number(m[m.length - 1].slice(0, -1)) / 100);
+    };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) return resolve();
+      const why = errText.split('\n').map((l) => l.trim()).filter((l) => /error|can.?not|unsupported|headers/i.test(l)).slice(-2).join(' ');
+      reject(new Error(why || `7-Zip stopped (exit code ${code})`));
+    });
+  });
+}
+
+/** The game inside an unpacked .iso: a folder holding sce_sys/param.json, or one game file. */
+async function findGameIn(dir) {
+  const folders = [];
+  const files = [];
+  async function walk(d, depth) {
+    if (fs.existsSync(path.join(d, 'sce_sys', 'param.json'))) { folders.push(d); return; }
+    if (depth > 3) return;
+    for (const e of await fsp.readdir(d, { withFileTypes: true })) {
+      if (isIgnored(e.name)) continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) await walk(p, depth + 1);
+      else if (GAME_FILES.has(path.extname(e.name).toLowerCase())) files.push(p);
+    }
+  }
+  await walk(dir, 0);
+  const found = [...folders, ...files];
+  if (found.length === 1) return found[0];
+  if (!found.length) fail('No PS5 game was found in the .iso (no game folder, .exfat, .ffpkg, .ffpfs, .ffpfsc, .pkg or archive).');
+  fail(`The .iso holds more than one game (${found.slice(0, 3).map((f) => path.basename(f)).join(', ')}${found.length > 3 ? ' …' : ''}). Put one game in at a time.`);
+}
 const UPLOADING = /\.(partial|part|filepart|crdownload|download|tmp|temp|uploading|ready)$/i;
 const POLL_MS = 15000;
 
@@ -135,12 +195,22 @@ async function runPs4(row) {
   requestLibraryScan('PS4');
 }
 
+/** Keeps the original (folder, file or .iso) in _done until you clear it out. */
+async function keepOriginal(row, d) {
+  try {
+    const doneName = uniqueName(row.source_name, (n) => fs.existsSync(path.join(d.done, n)));
+    await moveInto(row.source, path.join(d.done, doneName));
+  } catch (err) {
+    update(row.id, { message: `Converted, but the original could not be moved to _done: ${err.message}` });
+  }
+}
+
 async function runPs5(row, job) {
   update(row.id, { action: 'convert', stage: 'Checking the game' });
   const st = await fsp.lstat(row.source).catch(() => null);
   if (!st) fail('The file is no longer in the incoming folder.');
   const ext = path.extname(row.source).toLowerCase();
-  if (!st.isDirectory() && !PS5_EXT.has(ext)) fail(`Unsupported file type (${ext || 'no extension'}). Use a game folder, .exfat, .ffpkg, .ffpfs, .ffpfsc, homebrew .pkg, .zip, .7z or .rar.`);
+  if (!st.isDirectory() && !PS5_EXT.has(ext)) fail(`Unsupported file type (${ext || 'no extension'}). Use a game folder, .exfat, .ffpkg, .ffpfs, .ffpfsc, homebrew .pkg, .zip, .7z, .rar or .iso.`);
   if (ext === '.pkg') {
     const fh = await fsp.open(row.source, 'r');
     const head = Buffer.alloc(4);
@@ -149,41 +219,93 @@ async function runPs5(row, job) {
     if (head.toString('latin1') === '\x7FCNT') fail('This is a PS4 package. Put it in the PS4 folder instead.');
   }
 
-  const found = await inspect(row.source);
-  if (found.patch) fail('This is a patch package. Patches can’t be converted.');
-  if (found.additional_content) fail('This is DLC or an update rather than a full game, so it wasn’t converted.');
+  // An .iso: unpack it, then carry on with the game inside it.
+  const d = dirs();
+  const jobDir = path.join(d.work, String(row.id));
+  let src = row.source;
+  if (ext === '.iso') {
+    const isoSize = st.size;
+    const free = await freeSpace(d.work);
+    // the unpacked copy, plus a converted image when it holds a folder or package
+    const need = Math.round(isoSize * 2.2) + 512 * 1024 * 1024;
+    if (free !== null && free < need) {
+      fail(`Not enough free space to unpack the .iso: about ${(need / 1e9).toFixed(1)} GB is needed and ${(free / 1e9).toFixed(1)} GB is free.`);
+    }
+    await fsp.rm(jobDir, { recursive: true, force: true });
+    const unpacked = path.join(jobDir, 'iso');
+    await fsp.mkdir(unpacked, { recursive: true });
+    update(row.id, { action: 'extract', stage: 'Unpacking the .iso', progress: 0 });
+    let last = 0;
+    try {
+      await unpackIso(row.source, unpacked, {
+        track: (child) => { job.child = child; },
+        onProgress: (f) => {
+          if (Date.now() - last < 1000) return;
+          last = Date.now();
+          update(row.id, { progress: Math.min(0.99, f) });
+        }
+      });
+    } catch (err) {
+      await fsp.rm(jobDir, { recursive: true, force: true });
+      if (job.cancelled) fail('Cancelled.');
+      fail(`Couldn’t unpack the .iso: ${err.message}`);
+    } finally {
+      job.child = null;
+    }
+    try {
+      src = await findGameIn(unpacked);
+    } catch (err) {
+      await fsp.rm(jobDir, { recursive: true, force: true });
+      throw err;
+    }
+    update(row.id, { action: 'convert', stage: 'Checking the game', progress: null });
+  }
+
+  const found = await inspect(src).catch(async (err) => {
+    if (src !== row.source) await fsp.rm(jobDir, { recursive: true, force: true });
+    throw err;
+  });
+  const failIso = async (message) => {
+    if (src !== row.source) await fsp.rm(jobDir, { recursive: true, force: true });
+    fail(message);
+  };
+  if (found.patch) await failIso('This is a patch package. Patches can’t be converted.');
+  if (found.additional_content) await failIso('This is DLC or an update rather than a full game, so it wasn’t converted.');
   const titleId = String(found.title_id || '').toUpperCase();
-  if (!/^PPSA\d{5}$/.test(titleId)) fail(`No PS5 title ID found (got “${found.title_id || 'none'}”).`);
+  if (!/^PPSA\d{5}$/.test(titleId)) await failIso(`No PS5 title ID found (got “${found.title_id || 'none'}”).`);
   const names = found.title_names || {};
   const title = names['en-US'] || names['en-GB'] || found.title_name || '';
   const version = found.version || null;
-  const size = found.total_bytes || (await sizeOf(row.source));
+  const size = found.total_bytes || (await sizeOf(src));
   update(row.id, { title_id: titleId, title, version, size_bytes: size });
 
   const name = libraryName({ titleId, title, version, ext: '.exfat', maxStemBytes: 63 });
   const dest = path.join(libraryFor('PS5'), name);
-  if (await exists(dest)) fail(`Already in the library as “${name}”. The incoming file was left where it is.`);
+  if (await exists(dest)) await failIso(`Already in the library as “${name}”. The incoming file was left where it is.`);
 
   if (found.kind === 'exfat') {
     // Already an exFAT image: no conversion, just name it and move it in.
     update(row.id, { action: 'publish', stage: 'Moving into the library' });
-    await moveInto(row.source, dest, (d, t) => update(row.id, { progress: d / t }));
+    await moveInto(src, dest, (done, total) => update(row.id, { progress: done / total }));
+    if (src !== row.source) {
+      // it came out of an .iso: the .iso goes to _done, the unpacked rest is removed
+      await fsp.rm(jobDir, { recursive: true, force: true });
+      await keepOriginal(row, d);
+    }
   } else {
-    const d = dirs();
     const free = await freeSpace(d.work);
     const need = Math.round(size * 1.1) + 512 * 1024 * 1024;
     if (free !== null && free < need) {
       fail(`Not enough free space: about ${(need / 1e9).toFixed(1)} GB is needed and ${(free / 1e9).toFixed(1)} GB is free.`);
     }
-    const jobDir = path.join(d.work, String(row.id));
-    await fsp.rm(jobDir, { recursive: true, force: true });
+    if (src === row.source) await fsp.rm(jobDir, { recursive: true, force: true });
     await fsp.mkdir(jobDir, { recursive: true });
     const out = path.join(jobDir, `${titleId}.exfat`);
     let lastWrite = 0;
     let error = null;
     const STAGES = { scan: 'Reading the source', extract: 'Reading the archive', preflight: 'Checking', write: 'Writing the image', verify: 'Verifying', finalize: 'Finishing' };
     try {
-      await runForge(['convert', row.source, '--to', 'exfat', '-o', out], {
+      await runForge(['convert', src, '--to', 'exfat', '-o', out], {
         track: (child) => { job.child = child; },
         onLine: (line) => {
           let ev;
@@ -212,13 +334,7 @@ async function runPs5(row, job) {
     update(row.id, { stage: 'Moving into the library' });
     await moveInto(out, dest);
     await fsp.rm(jobDir, { recursive: true, force: true });
-    // Keep the original in _done until you clear it out.
-    try {
-      const doneName = uniqueName(row.source_name, (n) => fs.existsSync(path.join(d.done, n)));
-      await moveInto(row.source, path.join(d.done, doneName));
-    } catch (err) {
-      update(row.id, { message: `Converted, but the original could not be moved to _done: ${err.message}` });
-    }
+    await keepOriginal(row, d);
   }
   update(row.id, { output: dest, progress: 1 });
   requestLibraryScan('PS5');

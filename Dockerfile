@@ -33,6 +33,9 @@ ENV NODE_ENV=production \
     FORGE_VERSION=${FORGE_VERSION}
 WORKDIR /app
 COPY --from=forge /usr/local/bin/ps5-dump-forge /usr/local/bin/ps5-dump-forge
+# 7-Zip opens .iso disc images (ISO 9660 and UDF) for the PS5 converter.
+RUN apt-get update && apt-get install -y --no-install-recommends 7zip && rm -rf /var/lib/apt/lists/* \
+ && (command -v 7zz || command -v 7z)
 # Fail the build if the converter can't run on this architecture.
 RUN (ps5-dump-forge 2>&1 || true) | grep -q "usage: ps5-dump-forge"
 COPY package.json package-lock.json ./
