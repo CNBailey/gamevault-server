@@ -55,7 +55,7 @@ test('unpacks an .iso before converting what it holds', { skip: (!forge && 'GV_F
   const { execFileSync } = await import('node:child_process');
   const { db } = await import('../server/db.js');
   const conv = await import('../server/convert/service.js');
-  const { ps5Exfat } = await import('./make-fixtures.js');
+  const { ps5Exfat, buildPkg } = await import('./make-fixtures.js');
   const games = path.join(root, 'games');
   const incoming = path.join(process.env.GV_INCOMING, 'PS5');
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'gv-iso-'));
@@ -78,7 +78,10 @@ test('unpacks an .iso before converting what it holds', { skip: (!forge && 'GV_F
   });
   // 2: an .exfat inside the .iso
   iso('Image Game', (dir) => { ps5Exfat(path.join(dir, 'game.exfat'), { title: 'Image Game', titleId: 'PPSA07777', version: '01.000.000' }); });
-  // 3: nothing to convert
+  // 3: a PS4 package, in the wrong folder
+  iso('Ps4 Inside', (dir) => { fs.writeFileSync(path.join(dir, 'game.pkg'), buildPkg({ title: 'Old Game', titleId: 'CUSA01111', padMb: 0 })); });
+  fs.writeFileSync(path.join(incoming, 'Wrong Folder.pkg'), buildPkg({ title: 'Old Game', titleId: 'CUSA01111', padMb: 0 }));
+  // 4: nothing to convert
   iso('Not A Game', (dir) => { fs.writeFileSync(path.join(dir, 'readme.txt'), 'hello'); });
 
   const before = db.prepare('SELECT COUNT(*) AS n FROM conversions').get().n;
@@ -94,6 +97,8 @@ test('unpacks an .iso before converting what it holds', { skip: (!forge && 'GV_F
   assert.equal(by['Image Game.iso']?.status, 'done', JSON.stringify(rows));
   assert.equal(by['Not A Game.iso']?.status, 'failed');
   assert.match(by['Not A Game.iso'].message, /No PS5 game was found/);
+  assert.match(by['Ps4 Inside.iso']?.message || '', /holds a PS4 package/);
+  assert.match(by['Wrong Folder.pkg']?.message || '', /This is a PS4 package/);
   assert.ok(fs.existsSync(path.join(games, 'PS5', 'PPSA06666-Iso Game (v01.002.000).exfat')));
   assert.ok(fs.existsSync(path.join(games, 'PS5', 'PPSA07777-Image Game (v01.000.000).exfat')));
   assert.ok(fs.existsSync(path.join(process.env.GV_INCOMING, '_done', 'Folder Game.iso')));

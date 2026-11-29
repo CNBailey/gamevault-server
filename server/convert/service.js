@@ -211,14 +211,6 @@ async function runPs5(row, job) {
   if (!st) fail('The file is no longer in the incoming folder.');
   const ext = path.extname(row.source).toLowerCase();
   if (!st.isDirectory() && !PS5_EXT.has(ext)) fail(`Unsupported file type (${ext || 'no extension'}). Use a game folder, .exfat, .ffpkg, .ffpfs, .ffpfsc, homebrew .pkg, .zip, .7z, .rar or .iso.`);
-  if (ext === '.pkg') {
-    const fh = await fsp.open(row.source, 'r');
-    const head = Buffer.alloc(4);
-    await fh.read(head, 0, 4, 0);
-    await fh.close();
-    if (head.toString('latin1') === '\x7FCNT') fail('This is a PS4 package. Put it in the PS4 folder instead.');
-  }
-
   // An .iso: unpack it, then carry on with the game inside it.
   const d = dirs();
   const jobDir = path.join(d.work, String(row.id));
@@ -259,6 +251,19 @@ async function runPs5(row, job) {
       throw err;
     }
     update(row.id, { action: 'convert', stage: 'Checking the game', progress: null });
+  }
+
+  // A PS4 package (dropped in, or found inside an .iso) belongs in the PS4 folder.
+  if (path.extname(src).toLowerCase() === '.pkg') {
+    const fh = await fsp.open(src, 'r');
+    const head = Buffer.alloc(4);
+    await fh.read(head, 0, 4, 0);
+    await fh.close();
+    if (head.toString('latin1') === '\x7FCNT') {
+      if (src !== row.source) await fsp.rm(jobDir, { recursive: true, force: true });
+      fail(src === row.source ? 'This is a PS4 package. Put it in the PS4 folder instead.'
+        : 'The .iso holds a PS4 package. Put the .pkg in the PS4 folder instead.');
+    }
   }
 
   const found = await inspect(src).catch(async (err) => {
