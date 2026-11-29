@@ -78,6 +78,7 @@ export default function Details({ id, scanVersion }) {
               <div className="row gap-8 wrap">
                 <PlatformBadge platform={game.platform} large />
                 {game.genres.map((g) => <span key={g} className="tag">{g}</span>)}
+                {game.ageRating && <span className="tag tag-age" title="Age rating">{game.ageRating}</span>}
                 {game.isApp && <span className="tag tag-app">Homebrew app</span>}
                 {game.missing && <span className="tag tag-warn">Missing from disk</span>}
               </div>
@@ -191,6 +192,7 @@ export default function Details({ id, scanVersion }) {
               <dt>Publisher</dt><dd>{game.publisher || '—'}</dd>
               <dt>Category</dt><dd>{game.genres.join(', ') || '—'}</dd>
               <dt>Modes</dt><dd>{game.modes.join(', ') || '—'}</dd>
+              <dt>Age rating</dt><dd>{game.ageRating || '—'}</dd>
               <dt>Name in dump</dt><dd>{game.localTitle || '—'}</dd>
               {game.officialName && game.officialName !== game.localTitle && <><dt>Official name</dt><dd>{game.officialName}</dd></>}
             </dl>

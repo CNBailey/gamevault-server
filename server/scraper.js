@@ -7,10 +7,47 @@ import { lookupTitleId } from './garlicsaves.js';
 // IGDB platform ids
 const PLATFORM_IDS = { PS4: 48, PS5: 167 };
 const IMG = (size, id) => `https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`;
+// Age ratings: the board (organization) and its rating (rating_category); the older
+// category / rating numbers too, for records IGDB hasn't moved over.
+const AGE_FIELDS = ['age_ratings.organization.name', 'age_ratings.rating_category.rating', 'age_ratings.category', 'age_ratings.rating'];
+
+// The older IGDB numbers: category 1 ESRB, 2 PEGI ...; rating 1-5 PEGI, 6-12 ESRB ...
+const OLD_BOARDS = { 1: 'ESRB', 2: 'PEGI', 3: 'CERO', 4: 'USK', 5: 'GRAC', 6: 'CLASS_IND', 7: 'ACB' };
+const OLD_RATINGS = {
+  1: '3', 2: '7', 3: '12', 4: '16', 5: '18', 6: 'RP', 7: 'EC', 8: 'E', 9: 'E10+', 10: 'T', 11: 'M', 12: 'AO',
+  13: 'A', 14: 'B', 15: 'C', 16: 'D', 17: 'Z', 18: '0', 19: '6', 20: '12', 21: '16', 22: '18'
+};
+const WORDS = { three: '3', six: '6', seven: '7', twelve: '12', fifteen: '15', sixteen: '16', eighteen: '18', zero: '0', ten: '10', fourteen: '14' };
+// You're shown the board most likely to be yours first: PEGI (UK and Europe), then ESRB, then the rest.
+const BOARD_ORDER = ['PEGI', 'ESRB', 'USK', 'ACB', 'CERO', 'GRAC', 'CLASS_IND'];
+
+/** "PEGI 16", "ESRB M" ... from a game's IGDB age ratings, or null. */
+export function ageRating(list) {
+  const found = [];
+  for (const a of list || []) {
+    let board = a.organization?.name || OLD_BOARDS[a.category] || null;
+    let rating = a.rating_category?.rating ?? OLD_RATINGS[a.rating] ?? null;
+    if (!board || rating == null) continue;
+    board = String(board).toUpperCase().replace(/\s+/g, '_');
+    rating = String(rating).trim();
+    rating = WORDS[rating.toLowerCase()] || rating.replace(/^(PEGI|ESRB|USK|ACB|CERO|GRAC)[\s_-]*/i, '');
+    if (board === 'ESRB' && /^E10$/i.test(rating)) rating = 'E10+';
+    if (rating) found.push({ board, rating });
+  }
+  found.sort((x, y) => {
+    const i = BOARD_ORDER.indexOf(x.board), j = BOARD_ORDER.indexOf(y.board);
+    return (i < 0 ? 99 : i) - (j < 0 ? 99 : j);
+  });
+  if (!found.length) return null;
+  const f = found[0];
+  return `${f.board === 'CLASS_IND' ? 'ClassInd' : f.board} ${f.rating}`;
+}
+
 const FIELDS = [
   'name', 'first_release_date', 'summary', 'genres.name', 'themes.name', 'game_modes.name', 'platforms',
   'cover.image_id', 'screenshots.image_id', 'artworks.image_id', 'videos.video_id', 'videos.name',
-  'aggregated_rating', 'rating', 'involved_companies.company.name', 'involved_companies.developer', 'involved_companies.publisher'
+  'aggregated_rating', 'rating', 'involved_companies.company.name', 'involved_companies.developer', 'involved_companies.publisher',
+  ...AGE_FIELDS
 ].join(',');
 
 const GENRE_NAMES = {
@@ -218,6 +255,7 @@ async function applyIgdb(gameId, g, status, score) {
   db.prepare(`UPDATE games SET
     igdb_id = ?, title = ?, release_date = ?, year = ?, summary = ?, genres = ?, developer = ?, publisher = ?, modes = ?,
     critic_score = ?, user_score = ?, cover = ?, backdrop = ?, screenshots = ?, videos = ?,
+    age_rating = ?, age_checked = ?,
     match_status = ?, match_score = ?, scraped_at = ?, scrape_error = NULL
     WHERE id = ?`).run(
     g.id, g.name, released ? released.toISOString().slice(0, 10) : null, released ? released.getUTCFullYear() : null,
@@ -225,6 +263,7 @@ async function applyIgdb(gameId, g, status, score) {
     JSON.stringify((g.game_modes || []).map((m) => m.name)),
     g.aggregated_rating ?? null, g.rating ?? null, cover, backdrop, JSON.stringify(shots.filter(Boolean)),
     JSON.stringify((g.videos || []).slice(0, 5).map((v) => ({ id: v.video_id, name: v.name || 'Trailer' }))),
+    ageRating(g.age_ratings), new Date().toISOString(),
     status, score, new Date().toISOString(), gameId
   );
 }
@@ -313,4 +352,31 @@ export async function scrapePending({ all = false } = {}) {
     }
     scanState.done++;
   }
+  await fillAgeRatings().catch((err) => console.warn(`[scrape] age ratings: ${err.message}`));
+}
+
+/**
+ * Age ratings for games matched before GameVault stored them: asked for in batches of
+ * up to 200 games, once per game (a game IGDB has no rating for isn't asked again
+ * until it's matched or refreshed).
+ */
+export async function fillAgeRatings() {
+  if (!scraperConfigured()) return 0;
+  const rows = db.prepare('SELECT id, igdb_id FROM games WHERE igdb_id IS NOT NULL AND age_checked IS NULL AND missing = 0').all();
+  let filled = 0;
+  for (let i = 0; i < rows.length; i += 200) {
+    const batch = rows.slice(i, i + 200);
+    const ids = [...new Set(batch.map((r) => r.igdb_id))];
+    const games = await igdb('games', `fields ${AGE_FIELDS.join(',')}; where id = (${ids.join(',')}); limit 500;`);
+    const byId = new Map(games.map((g) => [g.id, ageRating(g.age_ratings)]));
+    const now = new Date().toISOString();
+    const set = db.prepare('UPDATE games SET age_rating = ?, age_checked = ? WHERE id = ?');
+    for (const r of batch) {
+      const rating = byId.get(r.igdb_id) ?? null;
+      set.run(rating, now, r.id);
+      if (rating) filled++;
+    }
+  }
+  if (rows.length) console.log(`[scrape] age ratings: ${filled} of ${rows.length} games`);
+  return filled;
 }

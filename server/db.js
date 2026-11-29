@@ -103,6 +103,9 @@ CREATE TABLE IF NOT EXISTS settings (
 {
   const have = new Set(db.prepare('PRAGMA table_info(games)').all().map((c) => c.name));
   if (!have.has('required_fw')) db.exec('ALTER TABLE games ADD COLUMN required_fw TEXT');
+  // "PEGI 16", "ESRB M" ...; age_checked: when IGDB was last asked (so games it has no rating for aren't asked every scan)
+  if (!have.has('age_rating')) db.exec('ALTER TABLE games ADD COLUMN age_rating TEXT');
+  if (!have.has('age_checked')) db.exec('ALTER TABLE games ADD COLUMN age_checked TEXT');
 }
 
 // Matches you made by hand before this table existed.
@@ -159,6 +162,7 @@ export function rowToGame(row, { full = false } = {}) {
     contentId: row.content_id,
     version: row.version,
     requiredFirmware: row.required_fw || null,
+    ageRating: row.age_rating || null,
     releaseDate: row.release_date,
     matchStatus: isApp ? 'app' : row.match_status,
     isApp,

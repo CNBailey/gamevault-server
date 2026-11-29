@@ -245,3 +245,6 @@ code { font-size: 0.92em; }
 .usb-tools { align-items: center; }
 .usb-search, .usb-tools select { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--raised); color: var(--text); }
 .usb-search { width: 240px; }
+
+/* age rating chip on the game page: outlined, so it reads apart from the genres */
+.tag-age { background: transparent; border: 1px solid rgba(255, 255, 255, 0.45); font-weight: 700; }
