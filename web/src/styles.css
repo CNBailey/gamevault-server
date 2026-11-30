@@ -249,9 +249,11 @@ code { font-size: 0.92em; }
 /* age rating chip on the game page: outlined, so it reads apart from the genres */
 .tag-age { background: transparent; border: 1px solid rgba(255, 255, 255, 0.45); font-weight: 700; }
 
-/* Does it work on my PS5? */
-.tag-works { background: #123A2A; color: #7FE0B0; }
-.tag-broken { background: #4A1A1A; color: #F5A3A3; }
+/* Does it work on my PS5? A ring round the platform badge. */
+.works-ring { box-shadow: 0 0 0 2.5px var(--ring); }
+.works-yes { --ring: #3FCF8E; }
+.works-untested { --ring: #F5B841; }
+.works-no { --ring: #F07A7A; }
 .works-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
 .works-label { font-weight: 600; font-size: 13px; color: var(--text-2); }
 .works-seg button[data-v='yes'][aria-pressed='true'] { background: #3FCF8E; }

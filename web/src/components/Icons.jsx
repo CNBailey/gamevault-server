@@ -87,7 +87,12 @@ function badgeTone(src) {
 }
 
 /** Platform badge: your own image from /data/badges when present, else a text badge. */
-export function PlatformBadge({ platform, large }) {
+// works: 'yes' | 'no' | null (not tested) draws a green / red / yellow ring round the badge;
+// leave it out (undefined) for no ring, as for apps.
+export function PlatformBadge({ platform, large, works }) {
+  const ring = works === undefined ? '' : ` works-ring works-${works || 'untested'}`;
+  const ringTitle = works === undefined ? undefined
+    : works === 'yes' ? 'Works on your PS5' : works === 'no' ? "Doesn't work on your PS5" : 'Not tested on your PS5';
   const [images, setImages] = useState(null);
   const [tone, setTone] = useState('ok');
   useEffect(() => { let on = true; loadBadges().then((b) => on && setImages(b)); return () => { on = false; }; }, []);
@@ -99,10 +104,10 @@ export function PlatformBadge({ platform, large }) {
   }, [src]);
   if (src) {
     return (
-      <span className={`badge-img${large ? ' badge-img-lg' : ''}${tone === 'dark' ? ' badge-img-light' : ''}`}>
+      <span className={`badge-img${large ? ' badge-img-lg' : ''}${tone === 'dark' ? ' badge-img-light' : ''}${ring}`} title={ringTitle}>
         <img src={src} alt={platform} />
       </span>
     );
   }
-  return <span className={`badge badge-${(platform || '').toLowerCase()}${large ? ' badge-lg' : ''}`}>{platform}</span>;
+  return <span className={`badge badge-${(platform || '').toLowerCase()}${large ? ' badge-lg' : ''}${ring}`} title={ringTitle}>{platform}</span>;
 }

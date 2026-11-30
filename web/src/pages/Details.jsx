@@ -89,13 +89,11 @@ export default function Details({ id, scanVersion }) {
             <Poster src={game.cover} title={game.title} className="hero-poster" />
             <div className="hero-text">
               <div className="row gap-8 wrap">
-                <PlatformBadge platform={game.platform} large />
+                <PlatformBadge platform={game.platform} large works={game.isApp ? undefined : game.works} />
                 {game.genres.map((g) => <span key={g} className="tag">{g}</span>)}
                 {game.ageRating && <span className="tag tag-age" title="Age rating">{game.ageRating}</span>}
                 {game.isApp && <span className="tag tag-app">Homebrew app</span>}
                 {game.missing && <span className="tag tag-warn">Missing from disk</span>}
-                {game.works === 'no' && <span className="tag tag-broken">Doesn't work</span>}
-                {game.works === 'yes' && <span className="tag tag-works">Works</span>}
               </div>
               <h1 className="hero-title">{game.title}</h1>
               <p className="hero-sub">{[game.year, ...uniqueCompanies].filter(Boolean).join(' · ') || game.localTitle}</p>

@@ -117,9 +117,7 @@ export default function Library({ search, scanVersion }) {
           <div className="tile" key={g.id}>
             <a href={`#/game/${g.id}`} className="tile-link">
               <Poster src={g.cover} title={g.title}>
-                <span className="tile-badge"><PlatformBadge platform={g.platform} />{g.isApp && <span className="tag tag-app">APP</span>}
-                  {g.works === 'no' && <span className="tag tag-broken" title={g.worksNote || "Doesn't work on your PS5"}>Doesn't work</span>}
-                  {g.works === 'yes' && <span className="tag tag-works" title={g.worksNote || 'Works on your PS5'}>Works</span>}</span>
+                <span className="tile-badge"><PlatformBadge platform={g.platform} works={g.isApp ? undefined : g.works} />{g.isApp && <span className="tag tag-app">APP</span>}</span>
               </Poster>
               <div className="tile-meta">
                 <div className="tile-title">{g.title}</div>
