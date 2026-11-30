@@ -18,6 +18,8 @@ services:
       #   \\synology\Games\_incoming\PS5   and   \\synology\Games\_incoming\PS4
       GV_INCOMING: /games/_incoming
       GV_SCAN_INTERVAL_HOURS: "6"
+      # "Update now" on the Settings page asks the updater below. Same password in both places.
+      GV_UPDATER_TOKEN: "pick-a-long-password"
       # Optional: IGDB credentials can also be entered on the Settings page.
       # IGDB_CLIENT_ID: ""
       # IGDB_CLIENT_SECRET: ""
@@ -44,5 +46,10 @@ services:
       WATCHTOWER_SCHEDULE: "0 0 4 * * *"   # sec min hour day month weekday
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_CLEANUP: "true"           # delete the old image after updating
+      # Lets "Update now" on GameVault's Settings page start an update straight away.
+      # Reachable only from containers in this project (no port is opened on the NAS).
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_TOKEN: "pick-a-long-password"   # same as GV_UPDATER_TOKEN above
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"           # keep the 04:00 check as well
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

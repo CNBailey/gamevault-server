@@ -9,6 +9,7 @@ import { badgesDir } from '../media.js';
 import { runScan, scheduleScans } from '../jobs.js';
 import { purgeMissing, scanState } from '../scanner.js';
 import { garlicEnabled, garlicStatus, lookupStats, setGarlicEnabled } from '../garlicsaves.js';
+import { startUpdate, updateStatus } from '../selfUpdate.js';
 import { candidateSummary, matchGame, resetToken, scrapeGame, scraperConfigured, searchIgdb } from '../scraper.js';
 
 const SORTS = {
@@ -286,6 +287,14 @@ export default async function api(app) {
     garlicStatus: garlicStatus(),
     garlicStats: lookupStats()
   }));
+
+  // Update GameVault itself (through the updater container).
+  app.get('/server/update', async () => updateStatus());
+  app.post('/server/update', async (req, reply) => {
+    const r = startUpdate();
+    if (!r.ok) return reply.code(409).send({ error: r.error });
+    return reply.code(202).send(await updateStatus());
+  });
 
   app.put('/settings', async (req) => {
     const b = req.body || {};

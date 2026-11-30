@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, formatDate, timeAgo } from '../api.js';
 import FixMatch from '../components/FixMatch.jsx';
 import TidyNames from '../components/TidyNames.jsx';
+import ServerUpdate from '../components/ServerUpdate.jsx';
 
 export default function Settings({ scan, onConversionChange }) {
   const [libs, setLibs] = useState([]);
@@ -241,6 +242,8 @@ export default function Settings({ scan, onConversionChange }) {
               </div>
             )}
           </section>
+
+          <ServerUpdate />
 
           <section className="card" aria-labelledby="h-badges">
             <h2 id="h-badges">Platform badges</h2>

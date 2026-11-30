@@ -42,6 +42,8 @@ GameVault's database and artwork live in `/data`. The `Games` share is mounted r
 
 **Updates** are automatic: the compose file includes a small updater ([nickfedor/watchtower](https://github.com/nicholas-fedor/watchtower), a maintained fork of Watchtower) that checks for a new GameVault image every night at 04:00 and restarts GameVault with it. It only touches containers labelled `com.centurylinklabs.watchtower.enable`. It needs access to the Docker socket to do this; delete the `updater` block if you would rather update by hand (**Project → gamevault → Action → Stop → Clean**, delete the image, then **Build**).
 
+To update straight away, use **Settings → Update GameVault → Update now**. It shows the build you're running and the newest published one, asks the updater to install it, and reloads the page once GameVault is back. It needs `GV_UPDATER_TOKEN` (GameVault) and `WATCHTOWER_HTTP_API_TOKEN` (updater) set to the same made-up password, plus `WATCHTOWER_HTTP_API_UPDATE` and `WATCHTOWER_HTTP_API_PERIODIC_POLLS` on the updater, as in `docker-compose.yml`. The updater's API isn't published on the NAS: only containers in the project can reach it.
+
 ### Getting IGDB credentials (free)
 1. Sign in at <https://dev.twitch.tv/console> (a Twitch account is needed; turn on two-factor authentication if asked).
 2. **Register Your Application**: any name, OAuth redirect URL `http://localhost`, category *Application Integration*, client type *Confidential*.
