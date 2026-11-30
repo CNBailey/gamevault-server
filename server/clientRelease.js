@@ -12,7 +12,7 @@ import { config } from './config.js';
 
 const REPO = process.env.GV_CLIENT_REPO || 'CNBailey/gamevault-client';
 const GITHUB_API = process.env.GV_GITHUB_API || 'https://api.github.com';
-const CHECK_EVERY_MS = 6 * 3600 * 1000;
+const CHECK_EVERY_MS = 3600 * 1000; // hourly: a new PS5 version shows up on the console within the hour
 const dir = path.join(config.dataDir, 'client');
 
 const state = { version: null, size: 0, sha256: null, file: null, checkedAt: null, error: null };
