@@ -106,6 +106,10 @@ CREATE TABLE IF NOT EXISTS settings (
   // "PEGI 16", "ESRB M" ...; age_checked: when IGDB was last asked (so games it has no rating for aren't asked every scan)
   if (!have.has('age_rating')) db.exec('ALTER TABLE games ADD COLUMN age_rating TEXT');
   if (!have.has('age_checked')) db.exec('ALTER TABLE games ADD COLUMN age_checked TEXT');
+  // Does it run on your PS5? 'yes', 'no', or NULL (not tried yet). Set by hand, from the web page or the PS5 app.
+  if (!have.has('works')) db.exec('ALTER TABLE games ADD COLUMN works TEXT');
+  if (!have.has('works_note')) db.exec('ALTER TABLE games ADD COLUMN works_note TEXT');
+  if (!have.has('works_at')) db.exec('ALTER TABLE games ADD COLUMN works_at TEXT');
 }
 
 // Matches you made by hand before this table existed.
@@ -163,6 +167,9 @@ export function rowToGame(row, { full = false } = {}) {
     version: row.version,
     requiredFirmware: row.required_fw || null,
     ageRating: row.age_rating || null,
+    works: row.works === 'yes' || row.works === 'no' ? row.works : null,
+    worksNote: row.works_note || null,
+    worksAt: row.works_at || null,
     releaseDate: row.release_date,
     matchStatus: isApp ? 'app' : row.match_status,
     isApp,

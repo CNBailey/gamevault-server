@@ -25,11 +25,12 @@ export default function Details({ id, scanVersion }) {
   const [fixing, setFixing] = useState(false);
   const [busy, setBusy] = useState('');
   const [copied, setCopied] = useState(false);
+  const [note, setNote] = useState('');
   const trailerRef = useRef(null);
   const lightbox = useRef(null);
 
   useEffect(() => {
-    api.game(id).then(setGame).catch((e) => setError(e.message));
+    api.game(id).then((g) => { setGame(g); setNote(g.worksNote || ''); }).catch((e) => setError(e.message));
   }, [id, scanVersion]);
 
   useEffect(() => {
@@ -46,6 +47,18 @@ export default function Details({ id, scanVersion }) {
   async function toggleFav() {
     const updated = await api.setFavourite(game.id, !game.favourite);
     setGame({ ...game, favourite: updated.favourite });
+  }
+
+  async function setWorks(works) {
+    const updated = await api.setWorks(game.id, works);
+    setGame({ ...game, works: updated.works, worksNote: updated.worksNote, worksAt: updated.worksAt });
+    setNote(updated.worksNote || '');
+  }
+
+  async function saveNote() {
+    if (!game.works || note.trim() === (game.worksNote || '')) return;
+    const updated = await api.setWorks(game.id, game.works, note);
+    setGame({ ...game, worksNote: updated.worksNote });
   }
 
   async function rescrape() {
@@ -81,6 +94,8 @@ export default function Details({ id, scanVersion }) {
                 {game.ageRating && <span className="tag tag-age" title="Age rating">{game.ageRating}</span>}
                 {game.isApp && <span className="tag tag-app">Homebrew app</span>}
                 {game.missing && <span className="tag tag-warn">Missing from disk</span>}
+                {game.works === 'no' && <span className="tag tag-broken">Doesn't work</span>}
+                {game.works === 'yes' && <span className="tag tag-works">Works</span>}
               </div>
               <h1 className="hero-title">{game.title}</h1>
               <p className="hero-sub">{[game.year, ...uniqueCompanies].filter(Boolean).join(' · ') || game.localTitle}</p>
@@ -102,6 +117,21 @@ export default function Details({ id, scanVersion }) {
                 <button className="btn btn-lg btn-dashed" disabled><Icon name="download" /> Send to PS5 · with console app</button>
               </div>
               {busy && <p className="muted small" role="status">{busy}</p>}
+              {!game.isApp && (
+                <div className="works-box">
+                  <span className="works-label">On my PS5</span>
+                  <div role="group" aria-label="Does it work on your PS5?" className="segmented works-seg">
+                    {[[null, 'Not tested'], ['yes', 'Works'], ['no', "Doesn't work"]].map(([v, label]) => (
+                      <button key={label} data-v={v || 'untested'} aria-pressed={game.works === v} onClick={() => setWorks(v)}>{label}</button>
+                    ))}
+                  </div>
+                  {game.works && (
+                    <input className="input works-note" value={note} maxLength={500} placeholder={game.works === 'no' ? 'What happens? (e.g. black screen; try redownload or 13.60)' : 'Note (optional)'}
+                      onChange={(e) => setNote(e.target.value)} onBlur={saveNote} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label="Note" />
+                  )}
+                  {game.worksAt && <span className="muted small">Marked {formatDate(game.worksAt)}</span>}
+                </div>
+              )}
             </div>
           </div>
         </div>

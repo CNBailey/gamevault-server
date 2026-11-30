@@ -16,6 +16,7 @@ export const api = {
   game: (id) => request(`${base}/games/${id}`),
   files: (id) => request(`${base}/games/${id}/files`),
   setFavourite: (id, favourite) => request(`${base}/games/${id}/favourite`, { method: 'PUT', body: { favourite } }),
+  setWorks: (id, works, note) => request(`${base}/games/${id}/works`, { method: 'PUT', body: note === undefined ? { works } : { works, note } }),
   rescrape: (id) => request(`${base}/games/${id}/rescrape`, { method: 'POST' }),
   candidates: (id, q) => request(`${base}/games/${id}/candidates?${new URLSearchParams({ q })}`),
   match: (id, igdbId) => request(`${base}/games/${id}/match`, { method: 'POST', body: { igdbId } }),

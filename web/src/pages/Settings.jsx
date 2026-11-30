@@ -254,9 +254,10 @@ export default function Settings({ scan, onConversionChange }) {
               <dt>Version</dt><dd>{settings?.version}</dd>
               <dt>API base</dt><dd className="mono small">{window.location.origin}/api/v1</dd>
             </dl>
-            <pre className="code">{`GET  /games?platform=&genre=&q=&fav=1&sort=
+            <pre className="code">{`GET  /games?platform=&genre=&q=&fav=1&works=no&sort=
 GET  /games/{id}
 PUT  /games/{id}/favourite
+PUT  /games/{id}/works   {works: 'yes'|'no'|null, note}
 GET  /games/{id}/files
 GET  /games/{id}/files/{path}   · Range`}</pre>
           </section>

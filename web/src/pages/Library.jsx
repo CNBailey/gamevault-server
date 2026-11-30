@@ -20,8 +20,9 @@ export default function Library({ search, scanVersion }) {
   const [favOnly, setFavOnly] = useState(!!saved.favOnly);
   const [hideApps, setHideApps] = useState(saved.hideApps !== false);
   const [sort, setSort] = useState(saved.sort || 'title');
+  const [works, setWorks] = useState(saved.works || 'any');
 
-  useEffect(() => { store('filters.v2', { platform, genre, favOnly, sort, hideApps }); }, [platform, genre, favOnly, sort, hideApps]);
+  useEffect(() => { store('filters.v2', { platform, genre, favOnly, sort, hideApps, works }); }, [platform, genre, favOnly, sort, hideApps, works]);
 
   useEffect(() => {
     api.games({ sort }).then((d) => { setGames(d.games); setError(''); }).catch((e) => setError(e.message));
@@ -39,8 +40,9 @@ export default function Library({ search, scanVersion }) {
       (platform === 'Apps' ? g.isApp : (!hideApps || !g.isApp) && (platform === 'All' || g.platform === platform)) &&
       (genre === 'All' || g.genres.includes(genre)) &&
       (!favOnly || g.favourite) &&
+      (works === 'any' || (g.works || 'untested') === works) &&
       (!q || g.title.toLowerCase().includes(q)));
-  }, [games, platform, genre, favOnly, search, hideApps]);
+  }, [games, platform, genre, favOnly, search, hideApps, works]);
 
   async function toggleFav(g) {
     const next = !g.favourite;
@@ -84,6 +86,12 @@ export default function Library({ search, scanVersion }) {
             Hide apps
           </label>
         )}
+        <select className="select works-filter" value={works} onChange={(e) => setWorks(e.target.value)} aria-label="Works on my PS5">
+          <option value="any">Any status</option>
+          <option value="yes">Works</option>
+          <option value="no">Doesn't work</option>
+          <option value="untested">Not tested</option>
+        </select>
         <button className="fav-toggle" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
           <StarIcon filled={favOnly} size={16} stroke="#F5B841" /> Favourites only
         </button>
@@ -100,7 +108,7 @@ export default function Library({ search, scanVersion }) {
       {games && games.length > 0 && visible.length === 0 && (
         <div className="empty">
           <p className="strong">No games match these filters</p>
-          <p>Try another category, clear the search, or turn off Favourites only.</p>
+          <p>Try another category, clear the search, set the status to Any, or turn off Favourites only.</p>
         </div>
       )}
 
@@ -109,7 +117,9 @@ export default function Library({ search, scanVersion }) {
           <div className="tile" key={g.id}>
             <a href={`#/game/${g.id}`} className="tile-link">
               <Poster src={g.cover} title={g.title}>
-                <span className="tile-badge"><PlatformBadge platform={g.platform} />{g.isApp && <span className="tag tag-app">APP</span>}</span>
+                <span className="tile-badge"><PlatformBadge platform={g.platform} />{g.isApp && <span className="tag tag-app">APP</span>}
+                  {g.works === 'no' && <span className="tag tag-broken" title={g.worksNote || "Doesn't work on your PS5"}>Doesn't work</span>}
+                  {g.works === 'yes' && <span className="tag tag-works" title={g.worksNote || 'Works on your PS5'}>Works</span>}</span>
               </Poster>
               <div className="tile-meta">
                 <div className="tile-title">{g.title}</div>

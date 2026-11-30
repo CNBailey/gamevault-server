@@ -98,7 +98,7 @@ export default async function api(app) {
 
   // ---- Games ---------------------------------------------------------------
   app.get('/games', async (req) => {
-    const { platform, genre, q, fav, sort = 'title', status, includeMissing, apps = 'show' } = req.query;
+    const { platform, genre, q, fav, sort = 'title', status, includeMissing, apps = 'show', works } = req.query;
     let games = db.prepare('SELECT * FROM games').all().map((r) => rowToGame(r));
     if (!includeMissing) games = games.filter((g) => !g.missing);
     if (apps === 'hide') games = games.filter((g) => !g.isApp);
@@ -107,6 +107,8 @@ export default async function api(app) {
     if (genre && genre !== 'All') games = games.filter((g) => g.genres.includes(genre));
     if (fav === '1' || fav === 'true') games = games.filter((g) => g.favourite);
     if (status) games = games.filter((g) => status.split(',').includes(g.matchStatus));
+    // works=no / works=yes / works=untested (comma-separated for more than one)
+    if (works) games = games.filter((g) => works.split(',').includes(g.works || 'untested'));
     if (q) {
       const needle = q.toLowerCase();
       games = games.filter((g) => g.title.toLowerCase().includes(needle));
@@ -135,6 +137,23 @@ export default async function api(app) {
     if (!row) return notFound(reply);
     const value = req.body && typeof req.body.favourite === 'boolean' ? req.body.favourite : !row.favourite;
     db.prepare('UPDATE games SET favourite = ? WHERE id = ?').run(value ? 1 : 0, row.id);
+    return rowToGame(getRow(row.id));
+  });
+
+  // Mark whether the game runs on your console: { works: 'yes' | 'no' | null, note?: string }.
+  // null clears it (not tested). The note is kept with the mark ("black screen; try redownload").
+  app.put('/games/:id/works', async (req, reply) => {
+    const row = getRow(req.params.id);
+    if (!row) return notFound(reply);
+    const body = req.body || {};
+    if (!('works' in body) || ![null, 'yes', 'no', 'untested'].includes(body.works)) {
+      return reply.code(400).send({ error: "works must be 'yes', 'no' or null" });
+    }
+    const works = body.works === 'yes' || body.works === 'no' ? body.works : null;
+    let note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : row.works_note;
+    if (!works) note = null;
+    db.prepare('UPDATE games SET works = ?, works_note = ?, works_at = ? WHERE id = ?')
+      .run(works, note || null, works ? new Date().toISOString() : null, row.id);
     return rowToGame(getRow(row.id));
   });
 
