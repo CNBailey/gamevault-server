@@ -10,6 +10,7 @@ import { runScan, scheduleScans } from '../jobs.js';
 import { purgeMissing, scanState } from '../scanner.js';
 import { garlicEnabled, garlicStatus, lookupStats, setGarlicEnabled } from '../garlicsaves.js';
 import { startUpdate, updateStatus } from '../selfUpdate.js';
+import { checkResetCode, newResetCode } from '../kidsReset.js';
 import { candidateSummary, matchGame, resetToken, scrapeGame, scraperConfigured, searchIgdb } from '../scraper.js';
 
 const SORTS = {
@@ -99,7 +100,7 @@ export default async function api(app) {
 
   // ---- Games ---------------------------------------------------------------
   app.get('/games', async (req) => {
-    const { platform, genre, q, fav, sort = 'title', status, includeMissing, apps = 'show', works } = req.query;
+    const { platform, genre, q, fav, sort = 'title', status, includeMissing, apps = 'show', works, maxAge } = req.query;
     let games = db.prepare('SELECT * FROM games').all().map((r) => rowToGame(r));
     if (!includeMissing) games = games.filter((g) => !g.missing);
     if (apps === 'hide') games = games.filter((g) => !g.isApp);
@@ -110,6 +111,11 @@ export default async function api(app) {
     if (status) games = games.filter((g) => status.split(',').includes(g.matchStatus));
     // works=no / works=yes / works=untested (comma-separated for more than one)
     if (works) games = games.filter((g) => works.split(',').includes(g.works || 'untested'));
+    // maxAge=12: games rated for 12-year-olds or younger. Games with no rating are left out.
+    if (maxAge !== undefined && maxAge !== '') {
+      const limit = Number(maxAge);
+      games = games.filter((g) => g.minAge != null && g.minAge <= limit);
+    }
     if (q) {
       const needle = q.toLowerCase();
       games = games.filter((g) => g.title.toLowerCase().includes(needle));
@@ -287,6 +293,11 @@ export default async function api(app) {
     garlicStatus: garlicStatus(),
     garlicStats: lookupStats()
   }));
+
+  // Kids mode on the PS5: a one-time code to unlock it when the PIN is forgotten.
+  app.post('/kids/reset-code', async () => newResetCode());
+  app.post('/kids/check', async (req) => ({ ok: checkResetCode(req.body?.code) }));
+  app.get('/kids/check', async (req) => ({ ok: checkResetCode(req.query.code) })); // the PS5's HTTP client only GETs
 
   // Update GameVault itself (through the updater container).
   app.get('/server/update', async () => updateStatus());

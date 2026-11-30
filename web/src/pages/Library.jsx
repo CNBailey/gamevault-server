@@ -21,8 +21,9 @@ export default function Library({ search, scanVersion }) {
   const [hideApps, setHideApps] = useState(saved.hideApps !== false);
   const [sort, setSort] = useState(saved.sort || 'title');
   const [works, setWorks] = useState(saved.works || 'any');
+  const [maxAge, setMaxAge] = useState(saved.maxAge ?? '');
 
-  useEffect(() => { store('filters.v2', { platform, genre, favOnly, sort, hideApps, works }); }, [platform, genre, favOnly, sort, hideApps, works]);
+  useEffect(() => { store('filters.v2', { platform, genre, favOnly, sort, hideApps, works, maxAge }); }, [platform, genre, favOnly, sort, hideApps, works, maxAge]);
 
   useEffect(() => {
     api.games({ sort }).then((d) => { setGames(d.games); setError(''); }).catch((e) => setError(e.message));
@@ -41,8 +42,9 @@ export default function Library({ search, scanVersion }) {
       (genre === 'All' || g.genres.includes(genre)) &&
       (!favOnly || g.favourite) &&
       (works === 'any' || (g.works || 'untested') === works) &&
+      (maxAge === '' || (g.minAge != null && g.minAge <= Number(maxAge))) &&
       (!q || g.title.toLowerCase().includes(q)));
-  }, [games, platform, genre, favOnly, search, hideApps, works]);
+  }, [games, platform, genre, favOnly, search, hideApps, works, maxAge]);
 
   async function toggleFav(g) {
     const next = !g.favourite;
@@ -86,6 +88,14 @@ export default function Library({ search, scanVersion }) {
             Hide apps
           </label>
         )}
+        <select className="select works-filter" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} aria-label="Age rating"
+          title="Games rated for this age or younger (unrated games are hidden)">
+          <option value="">Any age</option>
+          <option value="3">Age 3 and under</option>
+          <option value="7">Age 7 and under</option>
+          <option value="12">Age 12 and under</option>
+          <option value="16">Age 16 and under</option>
+        </select>
         <select className="select works-filter" value={works} onChange={(e) => setWorks(e.target.value)} aria-label="Works on my PS5">
           <option value="any">Any status</option>
           <option value="yes">Works</option>
@@ -108,7 +118,7 @@ export default function Library({ search, scanVersion }) {
       {games && games.length > 0 && visible.length === 0 && (
         <div className="empty">
           <p className="strong">No games match these filters</p>
-          <p>Try another category, clear the search, set the status to Any, or turn off Favourites only.</p>
+          <p>Try another category, clear the search, set the status and age to Any, or turn off Favourites only.</p>
         </div>
       )}
 

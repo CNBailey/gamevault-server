@@ -1,3 +1,4 @@
+import { minAge } from './ages.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -167,6 +168,7 @@ export function rowToGame(row, { full = false } = {}) {
     version: row.version,
     requiredFirmware: row.required_fw || null,
     ageRating: row.age_rating || null,
+    minAge: minAge(row.age_rating),
     works: row.works === 'yes' || row.works === 'no' ? row.works : null,
     worksNote: row.works_note || null,
     worksAt: row.works_at || null,
