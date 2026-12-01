@@ -15,6 +15,7 @@ export const api = {
   games: (params = {}) => request(`${base}/games?${new URLSearchParams(params)}`),
   game: (id) => request(`${base}/games/${id}`),
   serverUpdate: () => request(`${base}/server/update`),
+  activity: () => request(`${base}/activity`),
   kidsResetCode: () => request(`${base}/kids/reset-code`, { method: 'POST' }),
   startServerUpdate: () => request(`${base}/server/update`, { method: 'POST' }),
   files: (id) => request(`${base}/games/${id}/files`),

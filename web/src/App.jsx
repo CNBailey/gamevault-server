@@ -5,6 +5,7 @@ import Details from './pages/Details.jsx';
 import Settings from './pages/Settings.jsx';
 import Conversions from './pages/Conversions.jsx';
 import Usb from './pages/Usb.jsx';
+import Activity from './pages/Activity.jsx';
 import { api } from './api.js';
 import { useScan } from './hooks.js';
 
@@ -47,6 +48,9 @@ export default function App() {
   } else if (route.startsWith('/usb')) {
     section = 'usb';
     page = <Usb />;
+  } else if (route.startsWith('/activity')) {
+    section = 'activity';
+    page = <Activity />;
   } else if (route.startsWith('/conversions')) {
     section = 'conversions';
     page = <Conversions onChange={refreshConv} />;

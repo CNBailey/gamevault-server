@@ -10,6 +10,7 @@ import { runScan, scheduleScans } from '../jobs.js';
 import { purgeMissing, scanState } from '../scanner.js';
 import { garlicEnabled, garlicStatus, lookupStats, setGarlicEnabled } from '../garlicsaves.js';
 import { startUpdate, updateStatus } from '../selfUpdate.js';
+import { activity, seen, track } from '../activity.js';
 import { checkResetCode, newResetCode } from '../kidsReset.js';
 import { candidateSummary, matchGame, resetToken, scrapeGame, scraperConfigured, searchIgdb } from '../scraper.js';
 
@@ -44,7 +45,7 @@ function gameRoot(row) {
   return /\.(pkg|exfat)$/i.test(row.path) ? path.dirname(row.path) : row.path;
 }
 
-async function sendFileWithRange(req, reply, file) {
+async function sendFileWithRange(req, reply, file, onStream) {
   const stat = await fsp.stat(file);
   const size = stat.size;
   const name = path.basename(file);
@@ -65,13 +66,21 @@ async function sendFileWithRange(req, reply, file) {
       return reply.code(416).header('Content-Range', `bytes */${size}`).send();
     }
     reply.code(206).header('Content-Range', `bytes ${start}-${end}/${size}`).header('Content-Length', end - start + 1);
-    return reply.send(fs.createReadStream(file, { start, end, highWaterMark: 1024 * 1024 }));
+    const part = fs.createReadStream(file, { start, end, highWaterMark: 1024 * 1024 });
+    onStream?.(part);
+    return reply.send(part);
   }
   reply.header('Content-Length', size);
-  return reply.send(fs.createReadStream(file, { highWaterMark: 1024 * 1024 }));
+  const whole = fs.createReadStream(file, { highWaterMark: 1024 * 1024 });
+  onStream?.(whole);
+  return reply.send(whole);
 }
 
 export default async function api(app) {
+  // Remember who's asking (Activity page). The Activity page's own polling isn't counted as a visit.
+  app.addHook('onRequest', async (req) => { if (!req.url.includes('/activity')) seen(req); });
+  app.get('/activity', async () => activity());
+
   app.get('/health', async () => ({
     ok: true,
     version: config.version,
@@ -221,7 +230,8 @@ export default async function api(app) {
       file = await resolveInside(root, req.params['*']);
     }
     if (!file) return notFound(reply, 'File');
-    return sendFileWithRange(req, reply, file);
+    return sendFileWithRange(req, reply, file, (stream) =>
+      track(req, stream, { gameId: row.id, title: row.title, file: req.params['*'], gameBytes: row.size_bytes || 0 }));
   });
 
   // ---- Libraries -----------------------------------------------------------
