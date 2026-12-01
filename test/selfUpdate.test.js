@@ -11,12 +11,13 @@ const SHA_NEW = 'b'.repeat(40);
 let updaterAnswer = 200;
 const seen = [];
 const fake = http.createServer((req, res) => {
-  seen.push({ url: req.url, auth: req.headers.authorization });
+  seen.push({ url: req.url, auth: req.headers.authorization, method: req.method });
   if (req.url.startsWith('/repos/')) {
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ workflow_runs: [{ head_sha: SHA_NEW, updated_at: '2026-11-30T14:37:16Z' }] }));
   }
-  res.statusCode = updaterAnswer;
+  // like the current updater: only POST
+  res.statusCode = req.method !== 'POST' ? 405 : updaterAnswer;
   res.end();
 });
 await new Promise((r) => fake.listen(0, '127.0.0.1', r));
@@ -45,6 +46,7 @@ test('reports a newer build and asks the updater with the token', async () => {
   assert.equal(r.statusCode, 202);
   const call = await wait(() => seen.find((x) => x.url.startsWith('/v1/update')));
   assert.equal(call.auth, 'Bearer secret');
+  assert.equal(call.method, 'POST');
   assert.match(call.url, /image=ghcr\.io%2Fcnbailey%2Fgamevault-server/);
   // Still running once the updater answered: nothing newer was found.
   s = await wait(async () => { const j = (await app.inject('/api/v1/server/update')).json(); return j.state !== 'updating' && j; });

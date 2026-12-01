@@ -68,10 +68,10 @@ export function startUpdate() {
   if (job.state === 'updating') return { ok: true };
   Object.assign(job, { state: 'updating', message: 'Asking the updater for the newest version…', at: new Date().toISOString() });
   // Not awaited: when there is an update the updater stops this container mid-request.
-  fetch(`${UPDATER}/v1/update?image=${encodeURIComponent(IMAGE)}`, {
-    headers: { Authorization: `Bearer ${TOKEN}` },
-    signal: AbortSignal.timeout(15 * 60 * 1000)
-  }).then(async (res) => {
+  // Newer updaters only take POST (405 to GET); older ones only GET: try POST, then GET.
+  const url = `${UPDATER}/v1/update?image=${encodeURIComponent(IMAGE)}`;
+  const ask = (method) => fetch(url, { method, headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(15 * 60 * 1000) });
+  ask('POST').then((res) => (res.status === 405 ? ask('GET') : res)).then(async (res) => {
     if (res.status === 401 || res.status === 403) {
       throw new Error("The updater turned down the password: GV_UPDATER_TOKEN and WATCHTOWER_HTTP_API_TOKEN don't match.");
     }
