@@ -6,6 +6,7 @@ const speed = (b) => `${formatBytes(b)}/s`;
 
 function who(c) {
   if (!c) return '';
+  if (c.hidden) return c.kind === 'Web browser' ? 'A web browser (address hidden by Docker)' : 'Address hidden by Docker';
   const name = c.name && !/^\d+\.\d+\.\d+\.\d+$/.test(c.name) ? c.name.replace(/\.(local|lan|home)$/i, '') : null;
   return name ? `${name} (${c.ip})` : c.ip;
 }
@@ -48,7 +49,7 @@ export default function Activity() {
             {a.downloads.length === 0 ? <p className="muted small">Nothing downloading right now.</p> : (
               <ul className="act-list">
                 {a.downloads.map((d) => (
-                  <li key={`${d.client.ip}-${d.gameId}`} className="act-item">
+                  <li key={`${d.client.key}-${d.gameId}`} className="act-item">
                     <div className="act-main">
                       <a href={`#/game/${d.gameId}`} className="strong">{d.title}</a>
                       <span className="muted small">to {who(d.client)}{d.client.kind ? ` · ${d.client.kind}` : ''}</span>
@@ -73,7 +74,7 @@ export default function Activity() {
                   <thead><tr><th>Device</th><th>Type</th><th>Last seen</th><th>Requests</th><th>Downloading</th></tr></thead>
                   <tbody>
                     {a.clients.map((c) => (
-                      <tr key={c.ip}>
+                      <tr key={c.key}>
                         <td>{who(c)}</td>
                         <td>{c.kind}</td>
                         <td>{timeAgo(c.lastSeen)}</td>

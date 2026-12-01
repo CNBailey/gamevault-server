@@ -44,5 +44,15 @@ test('lists devices and active downloads', async () => {
   assert.equal(d.client.ip, '192.168.0.50');
   assert.ok(d.speed > 0);
   assert.equal(ps.downloading, 1);
+
+  // Behind Docker's gateway: the PS5 says its own address; a browser is kept apart and marked hidden
+  const gw = '172.21.0.1';
+  await app.inject({ url: '/api/v1/games', headers: { 'user-agent': 'GameVault-PS5', 'x-gamevault-device': '192.168.0.77' }, remoteAddress: gw });
+  await app.inject({ url: '/api/v1/games', headers: { 'user-agent': 'Mozilla/5.0' }, remoteAddress: gw });
+  const behind = (await app.inject({ url: '/api/v1/activity', remoteAddress: gw })).json().clients;
+  const told = behind.find((c) => c.ip === '192.168.0.77');
+  assert.ok(told && told.kind === 'PS5' && !told.hidden);
+  const browser = behind.find((c) => c.ip === gw);
+  assert.ok(browser && browser.hidden && browser.kind === 'Web browser');
   await app.close();
 });

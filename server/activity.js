@@ -21,8 +21,22 @@ function kindOf(agent = '') {
   return 'Other';
 }
 
-function clientIp(req) {
-  return String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+// Docker's own networks (the bridge's gateway stands in for every device)
+const dockerish = (ip) => /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
+
+// Who's asking: the PS5 says its own address (X-GameVault-Device), since Docker hides it.
+// Others behind Docker's gateway are told apart by type, and marked as hidden.
+function clientOf(req) {
+  const seenIp = String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  const told = String(req.headers['x-gamevault-device'] || '').trim();
+  const kind = kindOf(String(req.headers['user-agent'] || ''));
+  if (IPV4.test(told)) return { key: told, ip: told, hidden: false, kind };
+  if (dockerish(seenIp)) {
+    const group = kind.startsWith('PS5') ? 'PS5' : kind;
+    return { key: `${seenIp}|${group}`, ip: seenIp, hidden: true, kind };
+  }
+  return { key: seenIp, ip: seenIp, hidden: false, kind };
 }
 
 function lookupName(c) {
@@ -33,18 +47,18 @@ function lookupName(c) {
 
 // Every API request: remember the device.
 export function seen(req) {
-  const ip = clientIp(req);
-  if (!ip) return;
+  const who = clientOf(req);
+  if (!who.ip) return;
   const agent = String(req.headers['user-agent'] || '');
   const now = Date.now();
-  let c = clients.get(ip);
+  let c = clients.get(who.key);
   if (!c) {
-    c = { ip, firstSeen: now, requests: 0, name: null };
-    clients.set(ip, c);
-    lookupName(c);
+    c = { key: who.key, ip: who.ip, hidden: who.hidden, firstSeen: now, requests: 0, name: null };
+    clients.set(who.key, c);
+    if (!who.hidden) lookupName(c);
   }
   // A PS5 sends both the service's and the app's requests: the service is the more telling
-  const kind = kindOf(agent);
+  const kind = who.kind;
   if (!c.kind || c.kind === 'Other' || (c.kind === 'PS5 app' && kind === 'PS5') || (c.kind === 'Web browser' && kind.startsWith('PS5'))) {
     c.kind = kind;
     c.agent = agent;
@@ -55,7 +69,8 @@ export function seen(req) {
 
 // A file of a game is being sent: count its bytes as they go out.
 export function track(req, stream, { gameId, title, file, gameBytes }) {
-  const ip = clientIp(req);
+  const who = clientOf(req);
+  const ip = who.key;
   const key = `${ip}|${gameId}`;
   const now = Date.now();
   let t = transfers.get(key);
@@ -88,15 +103,15 @@ function speedOf(t, now) {
   return t.window.reduce((n, [, b]) => n + b, 0) / 5;
 }
 
-function clientLabel(ip) {
-  const c = clients.get(ip);
-  return { ip, name: c?.name || null, kind: c?.kind || null };
+function clientLabel(key) {
+  const c = clients.get(key);
+  return { key, ip: c?.ip || String(key).split('|')[0], hidden: !!c?.hidden, name: c?.name || null, kind: c?.kind || null };
 }
 
 export function activity() {
   const now = Date.now();
   for (const [key, t] of transfers) if (!t.open && now - t.lastAt > IDLE_MS) finish(key, t);
-  for (const [ip, c] of clients) if (now - c.lastSeen > CLIENT_WINDOW_MS) clients.delete(ip);
+  for (const [key, c] of clients) if (now - c.lastSeen > CLIENT_WINDOW_MS) clients.delete(key);
   const active = [...transfers.values()].map((t) => ({
     client: clientLabel(t.ip),
     gameId: t.gameId,
@@ -113,13 +128,15 @@ export function activity() {
     clients: [...clients.values()]
       .sort((a, b) => b.lastSeen - a.lastSeen)
       .map((c) => ({
+        key: c.key,
         ip: c.ip,
+        hidden: c.hidden,
         name: c.name,
         kind: c.kind,
         lastSeen: new Date(c.lastSeen).toISOString(),
         firstSeen: new Date(c.firstSeen).toISOString(),
         requests: c.requests,
-        downloading: active.filter((t) => t.client.ip === c.ip).length
+        downloading: active.filter((t) => t.client.key === c.key).length
       })),
     downloads: active,
     recent: recent.map((r) => ({ ...r, client: clientLabel(r.ip), startedAt: new Date(r.startedAt).toISOString(), endedAt: new Date(r.endedAt).toISOString() }))
