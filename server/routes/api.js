@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { clientInfo, clientFile, checkClientRelease } from '../clientRelease.js';
+import { clientInfo, clientFile, checkClientRelease, refreshClientRelease } from '../clientRelease.js';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
@@ -97,7 +97,11 @@ export default async function api(app) {
   });
 
   // ---- GameVault for PS5: the newest gamevault.elf, for the console ------------
-  app.get('/client', async () => clientInfo());
+  // ?refresh=1 (the PS5's own check): look on GitHub first unless that was just done
+  app.get('/client', async (req) => {
+    if (req.query.refresh && process.env.GV_CLIENT_UPDATES !== '0') await refreshClientRelease();
+    return clientInfo();
+  });
   app.post('/client/check', async () => { await checkClientRelease(); return clientInfo(); });
   app.get('/client/gamevault.elf', async (req, reply) => {
     const file = clientFile();

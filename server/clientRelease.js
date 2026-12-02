@@ -12,7 +12,9 @@ import { config } from './config.js';
 
 const REPO = process.env.GV_CLIENT_REPO || 'CNBailey/gamevault-client';
 const GITHUB_API = process.env.GV_GITHUB_API || 'https://api.github.com';
-const CHECK_EVERY_MS = 3600 * 1000; // hourly: a new PS5 version shows up on the console within the hour
+// No timer: GitHub is asked when the server starts, and when a PS5 asks (it does on its
+// start-up and from Check for updates), at most every 10 minutes.
+const FRESH_MS = 10 * 60 * 1000;
 const dir = path.join(config.dataDir, 'client');
 
 const state = { version: null, size: 0, sha256: null, file: null, checkedAt: null, error: null };
@@ -74,7 +76,12 @@ export function checkClientRelease() {
 export async function startClientReleases() {
   await loadCached();
   checkClientRelease();
-  setInterval(checkClientRelease, CHECK_EVERY_MS).unref();
+}
+
+// A PS5 asking for news: ask GitHub again unless that was done in the last 10 minutes.
+export async function refreshClientRelease() {
+  const age = state.checkedAt ? Date.now() - new Date(state.checkedAt).getTime() : Infinity;
+  if (age > FRESH_MS) await checkClientRelease();
 }
 
 export function clientInfo() {
