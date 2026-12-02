@@ -86,4 +86,31 @@ test('lists drives, copies PS5 games to homebrew and PS4 packages to the root', 
   const r2 = await usb.copyGames(drives[0].id, [bad]);
   assert.equal(r2.queued, 0);
   assert.match(r2.errors[0].error, /\.pkg/);
+
+  // Queuing counts what's already queued: two games of 60% of the free space each, one at a time
+  usb.clearFinished();
+  const free = (await usb.listDrives())[0].free;
+  const big = Math.floor(free * 0.6);
+  const huge = (name) => {
+    const f = path.join(nas, 'PS5', `${name}.exfat`);
+    fs.closeSync(fs.openSync(f, 'w'));
+    fs.truncateSync(f, big); // sparse: takes no room on the NAS side
+    return add(name, 'PS5', 'ps5-exfat', f, [{ path: `${name}.exfat`, file: f, size: big, category: 'image' }]);
+  };
+  const first = huge('Huge One');
+  const second = huge('Huge Two');
+  const q1 = await usb.copyGames(drives[0].id, [first]);
+  assert.equal(q1.queued, 1);
+  const q2 = await usb.copyGames(drives[0].id, [second]);
+  assert.equal(q2.queued, 0, 'the first copy has taken that room');
+  assert.match(q2.errors[0].error, /Needs .* GB; the drive has .* GB left/);
+  assert.ok((await usb.listDrives())[0].reserved > 0);
+  // Cancelling gives the room back
+  assert.ok(usb.cancel(usb.status().find((j) => j.gameId === first).id));
+  for (let i = 0; i < 100 && usb.status().some((j) => j.state === 'queued' || j.state === 'copying'); i++) await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await usb.listDrives())[0].reserved, 0);
+  assert.ok(!fs.readdirSync(path.join(drive, 'homebrew')).some((n) => n.endsWith('.gvpart')), 'the half-copied file is removed');
+  assert.equal((await usb.copyGames(drives[0].id, [second])).queued, 1);
+  usb.cancel(usb.status().find((j) => j.gameId === second && j.state !== 'cancelled').id);
+  for (let i = 0; i < 100 && usb.status().some((j) => j.state === 'queued' || j.state === 'copying'); i++) await new Promise((res) => setTimeout(res, 50));
 });

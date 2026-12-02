@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, formatBytes, formatDate } from '../api.js';
 import Poster from '../components/Poster.jsx';
 import FixMatch from '../components/FixMatch.jsx';
+import UsbCopy from '../components/UsbCopy.jsx';
 import { Icon, PlatformBadge, PlayIcon, StarIcon } from '../components/Icons.jsx';
 
 const KIND = { 'ps5-exfat': 'PS5 exFAT image', 'ps5-folder': 'PS5 folder dump', 'ps4-folder': 'PS4 folder dump', 'ps4-pkg': 'PS4 PKG' };
@@ -115,6 +116,7 @@ export default function Details({ id, scanVersion }) {
                 <button className="btn btn-lg btn-dashed" disabled><Icon name="download" /> Send to PS5 · with console app</button>
               </div>
               {busy && <p className="muted small" role="status">{busy}</p>}
+              <UsbCopy game={game} />
               {!game.isApp && (
                 <div className="works-box">
                   <span className="works-label">On my PS5</span>

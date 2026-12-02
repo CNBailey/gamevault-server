@@ -25,6 +25,7 @@ export default function App() {
   const scan = useScan();
   const [search, setSearch] = useState('');
   const [conv, setConv] = useState(null);
+  const [usbBusy, setUsbBusy] = useState(0);
 
   // Whether the conversion service is on (shows the Conversions tab) and how busy it is.
   const refreshConv = () => api.conversions().then((c) => setConv({
@@ -35,6 +36,15 @@ export default function App() {
     refreshConv();
     const t = setInterval(refreshConv, 15000);
     return () => clearInterval(t);
+  }, []);
+
+  // How many USB copies are waiting or running (the count by "USB drive")
+  const refreshUsb = () => api.usb().then((u) => setUsbBusy(u.jobs.filter((j) => j.state === 'queued' || j.state === 'copying').length)).catch(() => {});
+  useEffect(() => {
+    refreshUsb();
+    const t = setInterval(refreshUsb, 10000);
+    window.addEventListener('gv-usb', refreshUsb);
+    return () => { clearInterval(t); window.removeEventListener('gv-usb', refreshUsb); };
   }, []);
 
   let page;
@@ -60,7 +70,7 @@ export default function App() {
 
   return (
     <>
-      <Header section={section} search={search} onSearch={setSearch} showSearch={section === 'library' && !game} scan={scan} conv={conv} />
+      <Header section={section} search={search} onSearch={setSearch} showSearch={section === 'library' && !game} scan={scan} conv={conv} usbBusy={usbBusy} />
       {page}
     </>
   );

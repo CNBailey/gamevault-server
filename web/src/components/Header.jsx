@@ -1,7 +1,7 @@
 import { Icon, Logo } from './Icons.jsx';
 import { timeAgo } from '../api.js';
 
-export default function Header({ section, search, onSearch, showSearch, scan, conv }) {
+export default function Header({ section, search, onSearch, showSearch, scan, conv, usbBusy = 0 }) {
   const s = scan.state;
   let status = '';
   if (s?.running) {
@@ -24,7 +24,9 @@ export default function Header({ section, search, onSearch, showSearch, scan, co
             </a>
           )}
           <a href="#/activity" aria-current={section === 'activity' ? 'page' : undefined}>Activity</a>
-          <a href="#/usb" aria-current={section === 'usb' ? 'page' : undefined}>USB drive</a>
+          <a href="#/usb" aria-current={section === 'usb' ? 'page' : undefined}>
+            USB drive{usbBusy > 0 && <span className="nav-count" aria-label={`${usbBusy} copies waiting or running`}>{usbBusy}</span>}
+          </a>
           <a href="#/settings" aria-current={section === 'settings' ? 'page' : undefined}>Settings</a>
         </nav>
         <div className="topbar-search">
